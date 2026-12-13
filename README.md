@@ -39,3 +39,7 @@ python scripts/monitor.py
 
 ## GitHub Repository
 https://github.com/maksood2026/BlueGreenDeploy
+
+## System Architecture
+
+![BlueGreenDeploy Architecture](architecture.png)
