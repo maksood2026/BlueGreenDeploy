@@ -10,13 +10,14 @@ name: BlueGreenDeploy CI/CD Pipeline
 
 jobs:
   build-and-test:
-    name: Build and Test
+    name: Build, Test and Terraform Validation
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      # Python Setup
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
@@ -27,9 +28,26 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # Automated Testing
       - name: Run Automated Tests
         run: |
           python -m pytest tests/ -v
+
+      # Terraform Setup
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Format Check
+        run: |
+          terraform fmt -check -recursive terraform/
+
+      - name: Terraform Initialize
+        run: |
+          terraform -chdir=terraform init -backend=false -input=false
+
+      - name: Terraform Validate
+        run: |
+          terraform -chdir=terraform validate
 
   deploy:
     name: Production Deployment
