@@ -44,24 +44,46 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Check Python Installation
+        shell: powershell
+        run: |
+          $python = "C:\actions-runner\actions-runner\_work\_tool\Python\3.13.17\x64\python.exe"
+
+          if (!(Test-Path $python)) {
+            throw "Python executable not found!"
+          }
+
+          & $python --version
+
       - name: Check Green Environment
         shell: powershell
         run: |
           $response = Invoke-RestMethod http://127.0.0.1:5002/health
+
           if ($response.environment -ne "GREEN") {
             throw "Green environment is unhealthy!"
           }
 
+          Write-Host "Green environment is healthy!"
+
       - name: Deploy Green Environment
         shell: powershell
         run: |
-          python scripts/deploy.py
+          $python = "C:\actions-runner\actions-runner\_work\_tool\Python\3.13.17\x64\python.exe"
+
+          & $python scripts/deploy.py
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Deployment script failed!"
+          }
 
       - name: Verify Deployment
         shell: powershell
         run: |
           $response = Invoke-RestMethod http://127.0.0.1:8081/health
-          if ($response.environment -ne "GREEN") {
+
+          if ($response.environment -ne "GREEN" -or $response.version -ne "V2.0") {
             throw "Green deployment verification failed!"
           }
+
           Write-Host "GREEN V2.0 IS LIVE!"
