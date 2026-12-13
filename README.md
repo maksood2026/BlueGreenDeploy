@@ -43,3 +43,17 @@ https://github.com/maksood2026/BlueGreenDeploy
 ## System Architecture
 
 ![BlueGreenDeploy Architecture](architecture.png)
+
+## 📸 Project Screenshots
+
+### 1. GitHub Actions CI/CD Pipeline
+![GitHub Actions](screenshots/github-actions.png)
+
+### 2. Green Deployment
+![Green Deployment](screenshots/green-deployment.png)
+
+### 3. Rollback Verification
+![Rollback](screenshots/rollback.png)
+
+### 4. Health Monitoring
+![Monitoring](screenshots/monitoring.png)
