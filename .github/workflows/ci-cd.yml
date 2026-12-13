@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
       - main
@@ -11,7 +12,7 @@ on:
 jobs:
   build-and-test:
     name: Build and Test
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
 
     steps:
       - name: Checkout Repository
@@ -23,11 +24,13 @@ jobs:
           python-version: "3.13"
 
       - name: Install Dependencies
+        shell: powershell
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Run Automated Tests
+        shell: powershell
         run: |
           python -m pytest tests/ -v
 
@@ -35,7 +38,8 @@ jobs:
     name: Production Deployment
     needs: build-and-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+
+    runs-on: self-hosted
 
     environment:
       name: production
@@ -44,17 +48,25 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Deployment Approval Granted
-        run: echo "Production deployment approved!"
-
-      - name: Simulate Green Deployment
+      - name: Check Green Environment
+        shell: powershell
         run: |
-          echo "Starting Green Environment Deployment..."
-          echo "Deploying Application Version V2.0..."
-          echo "Green Deployment Successful!"
+          $response = Invoke-RestMethod http://127.0.0.1:5002/health
+          if ($response.environment -ne "GREEN") {
+            throw "Green environment is unhealthy!"
+          }
+          Write-Host "Green environment is healthy!"
+
+      - name: Deploy Green Environment
+        shell: powershell
+        run: |
+          python scripts/deploy.py
 
       - name: Verify Deployment
+        shell: powershell
         run: |
-          echo "Checking Green Environment..."
-          echo "Health Check Successful!"
-          echo "GREEN V2.0 is ready."
+          $response = Invoke-RestMethod http://127.0.0.1:8081/health
+          if ($response.environment -ne "GREEN") {
+            throw "Green deployment verification failed!"
+          }
+          Write-Host "GREEN V2.0 IS LIVE!"
