@@ -1,7 +1,6 @@
-```yaml
 name: BlueGreenDeploy CI/CD Pipeline
 
-on:
+"on":
   push:
     branches:
       - main
@@ -66,4 +65,3 @@ jobs:
             throw "Green deployment verification failed!"
           }
           Write-Host "GREEN V2.0 IS LIVE!"
-```
