@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-
   pull_request:
     branches:
       - main
@@ -36,9 +35,7 @@ jobs:
   deploy:
     name: Production Deployment
     needs: build-and-test
-
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-
     runs-on: self-hosted
 
     environment:
@@ -48,21 +45,13 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Check Python Version
-        shell: powershell
-        run: |
-          python --version
-
       - name: Check Green Environment
         shell: powershell
         run: |
           $response = Invoke-RestMethod http://127.0.0.1:5002/health
-
           if ($response.environment -ne "GREEN") {
             throw "Green environment is unhealthy!"
           }
-
-          Write-Host "Green environment is healthy!"
 
       - name: Deploy Green Environment
         shell: powershell
@@ -73,10 +62,8 @@ jobs:
         shell: powershell
         run: |
           $response = Invoke-RestMethod http://127.0.0.1:8081/health
-
           if ($response.environment -ne "GREEN") {
             throw "Green deployment verification failed!"
           }
-
           Write-Host "GREEN V2.0 IS LIVE!"
 ```
