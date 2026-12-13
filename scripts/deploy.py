@@ -10,24 +10,35 @@ NGINX_DIR = Path(r"C:\nginx\nginx-1.30.9")
 NGINX_CONF = NGINX_DIR / "conf" / "nginx.conf"
 NGINX_EXE = NGINX_DIR / "nginx.exe"
 
+BLUE_URL = "http://127.0.0.1:5001/health"
 GREEN_URL = "http://127.0.0.1:5002/health"
 PROXY_URL = "http://127.0.0.1:8081/health"
+
+
+def check_health(url, environment, version):
+
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:
+            data = json.loads(response.read().decode())
+
+            return (
+                response.status == 200
+                and data.get("environment") == environment
+                and data.get("version") == version
+            )
+
+    except Exception as error:
+        print("Health check failed:", error)
+        return False
 
 
 def health_check():
 
     print("\nChecking Green Environment...")
 
-    try:
-        with urllib.request.urlopen(GREEN_URL, timeout=5) as response:
-            data = json.loads(response.read().decode())
-
-            if data.get("environment") == "GREEN" and data.get("version") == "V2.0":
-                print("Green Environment is HEALTHY!")
-                return True
-
-    except Exception as error:
-        print("Health check failed:", error)
+    if check_health(GREEN_URL, "GREEN", "V2.0"):
+        print("Green Environment is HEALTHY!")
+        return True
 
     return False
 
@@ -36,18 +47,18 @@ def get_approval():
 
     print("\nDeployment Approval Required")
 
-    choice = input("Do you want to deploy GREEN V2.0? (yes/no): ")
+    choice = input("Deploy GREEN V2.0? (yes/no): ")
 
     return choice.lower().strip() == "yes"
 
 
-def update_config():
+def update_config(port):
 
     original = NGINX_CONF.read_text(encoding="utf-8")
 
     updated, count = re.subn(
         r"(upstream\s+backend\s*\{[^}]*server\s+)127\.0\.0\.1:\d+(;)",
-        r"\g<1>127.0.0.1:5002\2",
+        rf"\g<1>127.0.0.1:{port}\2",
         original,
         count=1
     )
@@ -55,13 +66,7 @@ def update_config():
     if count != 1:
         raise RuntimeError("Nginx backend configuration not found!")
 
-    backup = NGINX_CONF.with_suffix(".conf.bak")
-
-    shutil.copy2(NGINX_CONF, backup)
-
     NGINX_CONF.write_text(updated, encoding="utf-8")
-
-    return backup
 
 
 def reload_nginx():
@@ -79,29 +84,39 @@ def reload_nginx():
     )
 
 
-def verify_deployment():
+def verify_deployment(environment, version):
 
-    print("\nVerifying Green Deployment...")
+    print(f"\nVerifying {environment} Deployment...")
 
     for attempt in range(1, 11):
 
-        try:
-            with urllib.request.urlopen(PROXY_URL, timeout=5) as response:
-                data = json.loads(response.read().decode())
-
-                if (
-                    response.status == 200
-                    and data.get("environment") == "GREEN"
-                    and data.get("version") == "V2.0"
-                ):
-                    print("Green Deployment Verified!")
-                    return True
-
-        except Exception as error:
-            print("Verification error:", error)
+        if check_health(PROXY_URL, environment, version):
+            print(f"{environment} Deployment Verified!")
+            return True
 
         print(f"Retrying... {attempt}/10")
         time.sleep(1)
+
+    return False
+
+
+def rollback(backup):
+
+    print("\nStarting Automatic Rollback...")
+
+    try:
+        shutil.copy2(backup, NGINX_CONF)
+
+        reload_nginx()
+
+        if verify_deployment("BLUE", "V1.0"):
+            print("Rollback Successful! BLUE V1.0 is LIVE.")
+            return True
+
+        print("WARNING: Blue traffic verification failed!")
+
+    except Exception as error:
+        print("Rollback failed:", error)
 
     return False
 
@@ -112,7 +127,13 @@ def deploy():
     print(" BLUE-GREEN DEPLOYMENT SYSTEM")
     print("================================")
 
-    backup = None
+    backup = NGINX_CONF.with_suffix(".conf.bak")
+
+    if not NGINX_CONF.exists():
+        print("Nginx configuration file not found!")
+        return
+
+    shutil.copy2(NGINX_CONF, backup)
 
     try:
 
@@ -124,37 +145,25 @@ def deploy():
             print("Deployment Cancelled!")
             return
 
-        print("\nStarting Deployment...")
+        print("\nStarting Green Deployment...")
 
-        backup = update_config()
+        update_config(5002)
 
         reload_nginx()
 
-        if verify_deployment():
+        if not verify_deployment("GREEN", "V2.0"):
+            raise RuntimeError("Green deployment verification failed!")
 
-            print("\n================================")
-            print(" DEPLOYMENT SUCCESSFUL!")
-            print(" GREEN V2.0 IS LIVE")
-            print("================================")
-
-        else:
-            raise RuntimeError("Deployment verification failed!")
+        print("\n================================")
+        print(" DEPLOYMENT SUCCESSFUL!")
+        print(" GREEN V2.0 IS LIVE")
+        print("================================")
 
     except Exception as error:
 
         print("\nDeployment Failed:", error)
 
-        if backup and backup.exists():
-
-            shutil.copy2(backup, NGINX_CONF)
-
-            subprocess.run(
-                [str(NGINX_EXE), "-s", "reload"],
-                cwd=str(NGINX_DIR),
-                check=True
-            )
-
-            print("Previous configuration restored!")
+        rollback(backup)
 
 
 if __name__ == "__main__":
