@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import time
+import os
 from pathlib import Path
 
 NGINX_DIR = Path(r"C:\nginx\nginx-1.30.9")
@@ -16,7 +17,6 @@ PROXY_URL = "http://127.0.0.1:8081/health"
 
 
 def check_health(url, environment, version):
-
     try:
         with urllib.request.urlopen(url, timeout=5) as response:
             data = json.loads(response.read().decode())
@@ -33,7 +33,6 @@ def check_health(url, environment, version):
 
 
 def health_check():
-
     print("\nChecking Green Environment...")
 
     if check_health(GREEN_URL, "GREEN", "V2.0"):
@@ -45,8 +44,13 @@ def health_check():
 
 def get_approval():
 
-    print("\nDeployment Approval Required")
+    # GitHub Environment approval is already completed.
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        print("\nGitHub production approval granted!")
+        return True
 
+    # Manual approval for local deployment.
+    print("\nDeployment Approval Required")
     choice = input("Deploy GREEN V2.0? (yes/no): ")
 
     return choice.lower().strip() == "yes"
@@ -71,15 +75,25 @@ def update_config(port):
 
 def reload_nginx():
 
+    # Test Nginx configuration
     subprocess.run(
-        [str(NGINX_EXE), "-t"],
-        cwd=str(NGINX_DIR),
+        [
+            str(NGINX_EXE),
+            "-p", "C:/nginx/nginx-1.30.9/",
+            "-c", "conf/nginx.conf",
+            "-t"
+        ],
         check=True
     )
 
+    # Reload Nginx
     subprocess.run(
-        [str(NGINX_EXE), "-s", "reload"],
-        cwd=str(NGINX_DIR),
+        [
+            str(NGINX_EXE),
+            "-p", "C:/nginx/nginx-1.30.9/",
+            "-c", "conf/nginx.conf",
+            "-s", "reload"
+        ],
         check=True
     )
 
@@ -138,8 +152,7 @@ def deploy():
     try:
 
         if not health_check():
-            print("Deployment Aborted!")
-            return
+            raise RuntimeError("Green environment is unhealthy!")
 
         if not get_approval():
             print("Deployment Cancelled!")

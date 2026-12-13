@@ -1,3 +1,4 @@
+```yaml
 name: BlueGreenDeploy CI/CD Pipeline
 
 on:
@@ -12,7 +13,7 @@ on:
 jobs:
   build-and-test:
     name: Build and Test
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
@@ -24,19 +25,18 @@ jobs:
           python-version: "3.13"
 
       - name: Install Dependencies
-        shell: powershell
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Run Automated Tests
-        shell: powershell
         run: |
           python -m pytest tests/ -v
 
   deploy:
     name: Production Deployment
     needs: build-and-test
+
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
     runs-on: self-hosted
@@ -48,13 +48,20 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
+      - name: Check Python Version
+        shell: powershell
+        run: |
+          python --version
+
       - name: Check Green Environment
         shell: powershell
         run: |
           $response = Invoke-RestMethod http://127.0.0.1:5002/health
+
           if ($response.environment -ne "GREEN") {
             throw "Green environment is unhealthy!"
           }
+
           Write-Host "Green environment is healthy!"
 
       - name: Deploy Green Environment
@@ -66,7 +73,10 @@ jobs:
         shell: powershell
         run: |
           $response = Invoke-RestMethod http://127.0.0.1:8081/health
+
           if ($response.environment -ne "GREEN") {
             throw "Green deployment verification failed!"
           }
+
           Write-Host "GREEN V2.0 IS LIVE!"
+```

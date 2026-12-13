@@ -1,4 +1,8 @@
 venv/
+Lib/
+Include/
+Scripts/
+scripts/
 __pycache__/
 .pytest_cache/
 .env
