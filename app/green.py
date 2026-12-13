@@ -1,6 +1,16 @@
 from flask import Flask, render_template_string
+import os
 
 app = Flask(__name__)
+
+# Security Configuration
+app.config["DEBUG"] = False
+app.config["TESTING"] = False
+app.config["SECRET_KEY"] = os.environ.get(
+    "FLASK_SECRET_KEY",
+    "local-development-key"
+)
+
 
 @app.route("/")
 def home():
@@ -44,9 +54,7 @@ def home():
     </head>
 
     <body>
-
         <div class="container">
-
             <h1>GREEN ENVIRONMENT</h1>
 
             <p class="version">
@@ -58,9 +66,7 @@ def home():
             <p>New Features Successfully Deployed!</p>
 
             <p class="status">STATUS: READY</p>
-
         </div>
-
     </body>
     </html>
     """)
@@ -79,7 +85,7 @@ def health():
 if __name__ == "__main__":
 
     app.run(
-        host="0.0.0.0",
+        host="127.0.0.1",
         port=5002,
-        debug=True
+        debug=False
     )
